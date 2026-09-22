@@ -7,7 +7,7 @@ RUN apk add --no-cache openssl libc6-compat
 COPY package*.json ./
 COPY prisma ./prisma
 
-RUN --mount=type=cache,target=/root/.npm npm ci && npx prisma generate
+RUN --mount=type=cache,id=npm-cache,target=/root/.npm npm ci && npx prisma generate
 
 COPY . .
 

@@ -7,10 +7,17 @@ on:
     types:
       - completed
 
+permissions:
+  contents: read
+
 jobs:
+
+  # ============================================================
+  # DEX BOT KUBERNETES DEPLOYMENT
+  # ============================================================
+
   deploy:
     if: ${{ github.event.workflow_run.conclusion == 'success' }}
-
     runs-on: ubuntu-latest
 
     steps:
@@ -52,103 +59,298 @@ jobs:
 
             echo "========== DEPLOYMENT COMPLETED =========="
 
-      - name: Send Success Email
-        if: success()
-        uses: dawidd6/action-send-mail@v3
+  # ============================================================
+  # DEX BOT MICROSOFT GRAPH EMAIL NOTIFICATION
+  # ============================================================
 
-        with:
-          server_address: ${{ secrets.SMTP_SERVER }}
-          server_port: ${{ secrets.SMTP_PORT }}
-          secure: false
-          username: ${{ secrets.SMTP_USERNAME }}
-          password: ${{ secrets.SMTP_PASSWORD }}
+  notify:
+    name: Microsoft Graph Notification
 
-          subject: "✅ DEX BOT Kubernetes Deployment Successful"
+    needs:
+      - deploy
 
-          to: |
-            chandrashekhargawda2000@gmail.com,
-            devops@avgprimetech.com
+    if: always()
+    runs-on: ubuntu-latest
 
-          from: Deepak CI/CD <devops@avgprimetech.com>
+    steps:
 
-          html_body: |
-            <h2>✅ DEX BOT Kubernetes Deployment Successful</h2>
+      - name: Send DEX BOT Deployment Notification
+        shell: bash
 
-            <table border="1" cellpadding="8">
-              <tr>
-                <td><b>Repository</b></td>
-                <td>${{ github.repository }}</td>
-              </tr>
+        env:
+          MS_TENANT_ID: ${{ secrets.MS_TENANT_ID }}
+          MS_CLIENT_ID: ${{ secrets.MS_CLIENT_ID }}
+          MS_CLIENT_SECRET: ${{ secrets.MS_CLIENT_SECRET }}
+          MS_SENDER_EMAIL: ${{ secrets.MS_SENDER_EMAIL || vars.MS_SENDER_EMAIL }}
 
-              <tr>
-                <td><b>Branch</b></td>
-                <td>${{ github.event.workflow_run.head_branch }}</td>
-              </tr>
+          MAIL_TO: ${{ secrets.MAIL_TO || vars.MAIL_TO }}
+          MAIL_CC: ${{ secrets.MAIL_CC || vars.MAIL_CC }}
 
-              <tr>
-                <td><b>Commit</b></td>
-                <td>${{ github.event.workflow_run.head_sha }}</td>
-              </tr>
+          REPOSITORY: ${{ github.repository }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          COMMIT_SHA: ${{ github.event.workflow_run.head_sha }}
+          PUSHED_BY: ${{ github.event.workflow_run.actor.login }}
 
-              <tr>
-                <td><b>Triggered By</b></td>
-                <td>${{ github.event.workflow_run.actor.login }}</td>
-              </tr>
+          BUILD_RESULT: ${{ github.event.workflow_run.conclusion }}
+          DEPLOY_RESULT: ${{ needs.deploy.result }}
 
-              <tr>
-                <td><b>Status</b></td>
-                <td>SUCCESS</td>
-              </tr>
-            </table>
+          BUILD_RUN_URL: ${{ github.event.workflow_run.html_url }}
+          DEPLOY_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
 
-      - name: Send Failure Email
-        if: failure()
-        uses: dawidd6/action-send-mail@v3
+          NAMESPACE: dexbot
+          GITHUB_TOKEN: ${{ github.token }}
 
-        with:
-          server_address: ${{ secrets.SMTP_SERVER }}
-          server_port: ${{ secrets.SMTP_PORT }}
-          secure: false
-          username: ${{ secrets.SMTP_USERNAME }}
-          password: ${{ secrets.SMTP_PASSWORD }}
+        run: |
+          set -euo pipefail
 
-          subject: "❌ DEX BOT Kubernetes Deployment Failed"
+          echo "========== DEX BOT NOTIFICATION =========="
 
-          to: |
-            chandrashekhargawda2000@gmail.com,
-            devops@avgprimetech.com
+          # ====================================================
+          # DETERMINE FINAL DEPLOYMENT STATUS
+          # ====================================================
 
-          from: Deepak CI/CD <devops@avgprimetech.com>
+          if [ "$BUILD_RESULT" != "success" ] || [ "$DEPLOY_RESULT" != "success" ]; then
+            FINAL_STATUS="FAILED"
+            SUBJECT="FAILED: DEX BOT Kubernetes Deployment"
+            STATUS_COLOR="#dc3545"
+            STATUS_ICON="❌"
+          else
+            FINAL_STATUS="SUCCESS"
+            SUBJECT="DEX BOT Kubernetes Deployment Successful"
+            STATUS_COLOR="#198754"
+            STATUS_ICON="✅"
+          fi
 
-          html_body: |
-            <h2>❌ DEX BOT Kubernetes Deployment Failed</h2>
+          echo "Build Result: $BUILD_RESULT"
+          echo "Deployment Result: $DEPLOY_RESULT"
+          echo "Final Status: $FINAL_STATUS"
 
-            <table border="1" cellpadding="8">
-              <tr>
-                <td><b>Repository</b></td>
-                <td>${{ github.repository }}</td>
-              </tr>
+          # ====================================================
+          # VALIDATE REQUIRED CONFIGURATION
+          # ====================================================
 
-              <tr>
-                <td><b>Branch</b></td>
-                <td>${{ github.event.workflow_run.head_branch }}</td>
-              </tr>
+          : "${MS_TENANT_ID:?MS_TENANT_ID is missing}"
+          : "${MS_CLIENT_ID:?MS_CLIENT_ID is missing}"
+          : "${MS_CLIENT_SECRET:?MS_CLIENT_SECRET is missing}"
+          : "${MS_SENDER_EMAIL:?MS_SENDER_EMAIL is missing}"
+          : "${MAIL_TO:?MAIL_TO is missing}"
 
-              <tr>
-                <td><b>Commit</b></td>
-                <td>${{ github.event.workflow_run.head_sha }}</td>
-              </tr>
+          # ====================================================
+          # RETRIEVE COMMIT AUTHOR
+          # ====================================================
 
-              <tr>
-                <td><b>Triggered By</b></td>
-                <td>${{ github.event.workflow_run.actor.login }}</td>
-              </tr>
+          echo "========== RETRIEVING COMMIT AUTHOR =========="
 
-              <tr>
-                <td><b>Status</b></td>
-                <td>FAILED</td>
-              </tr>
-            </table>
+          COMMIT_RESPONSE=$(curl -fsSL \
+            -H "Authorization: Bearer ${GITHUB_TOKEN}" \
+            -H "Accept: application/vnd.github+json" \
+            -H "X-GitHub-Api-Version: 2022-11-28" \
+            "https://api.github.com/repos/${REPOSITORY}/commits/${COMMIT_SHA}")
 
-            <br>
-            Check GitHub Actions logs for details.
+          COMMIT_AUTHOR=$(echo "$COMMIT_RESPONSE" | jq -r \
+            '.commit.author.name // .author.login // "Unknown"')
+
+          echo "Commit Author: $COMMIT_AUTHOR"
+
+          # ====================================================
+          # PREPARE EMAIL RECIPIENTS
+          # ====================================================
+
+          TO_RECIPIENTS=$(jq -cn \
+            --arg raw "$MAIL_TO" \
+            '$raw
+             | gsub(";"; ",")
+             | split(",")
+             | map(gsub("^\\s+|\\s+$"; ""))
+             | map(select(length > 0))
+             | map({emailAddress: {address: .}})')
+
+          CC_RECIPIENTS=$(jq -cn \
+            --arg raw "${MAIL_CC:-}" \
+            '$raw
+             | gsub(";"; ",")
+             | split(",")
+             | map(gsub("^\\s+|\\s+$"; ""))
+             | map(select(length > 0))
+             | map({emailAddress: {address: .}})')
+
+          # ====================================================
+          # HTML ESCAPE DYNAMIC VALUES
+          # ====================================================
+
+          REPOSITORY_HTML=$(jq -nr --arg v "$REPOSITORY" '$v | @html')
+          BRANCH_HTML=$(jq -nr --arg v "$BRANCH" '$v | @html')
+          COMMIT_HTML=$(jq -nr --arg v "$COMMIT_SHA" '$v | @html')
+          PUSHED_BY_HTML=$(jq -nr --arg v "$PUSHED_BY" '$v | @html')
+          AUTHOR_HTML=$(jq -nr --arg v "$COMMIT_AUTHOR" '$v | @html')
+          BUILD_HTML=$(jq -nr --arg v "$BUILD_RESULT" '$v | @html')
+          DEPLOY_HTML=$(jq -nr --arg v "$DEPLOY_RESULT" '$v | @html')
+          NAMESPACE_HTML=$(jq -nr --arg v "$NAMESPACE" '$v | @html')
+
+          # ====================================================
+          # CREATE DEX BOT EMAIL
+          # AVG EXCHANGE DESIGN REFERENCE
+          # ====================================================
+
+          HTML_BODY=$(cat <<EOF
+          <html>
+            <body style="font-family:Arial,sans-serif;color:#333">
+
+              <h2 style="color:${STATUS_COLOR}">
+                ${STATUS_ICON} DEX BOT Kubernetes Deployment
+              </h2>
+
+              <p>
+                Docker image build, Kubernetes deployment,
+                rollout checks and backend health check results
+                are shown below.
+              </p>
+
+              <table border="1" cellpadding="8" cellspacing="0"
+                     style="border-collapse:collapse;width:100%">
+
+                <tr>
+                  <td><b>Repository</b></td>
+                  <td>${REPOSITORY_HTML}</td>
+                </tr>
+
+                <tr>
+                  <td><b>Branch</b></td>
+                  <td>${BRANCH_HTML}</td>
+                </tr>
+
+                <tr>
+                  <td><b>Pushed By</b></td>
+                  <td>${PUSHED_BY_HTML}</td>
+                </tr>
+
+                <tr>
+                  <td><b>Commit Author</b></td>
+                  <td>${AUTHOR_HTML}</td>
+                </tr>
+
+                <tr>
+                  <td><b>Image Tag / Commit</b></td>
+                  <td>
+                    <a href="https://github.com/${REPOSITORY}/commit/${COMMIT_SHA}">
+                      ${COMMIT_HTML}
+                    </a>
+                  </td>
+                </tr>
+
+                <tr>
+                  <td><b>Docker Build Result</b></td>
+                  <td>${BUILD_HTML}</td>
+                </tr>
+
+                <tr>
+                  <td><b>Deployment Job Result</b></td>
+                  <td>${DEPLOY_HTML}</td>
+                </tr>
+
+                <tr>
+                  <td><b>Namespace</b></td>
+                  <td>${NAMESPACE_HTML}</td>
+                </tr>
+
+              </table>
+
+              <br>
+
+              <h3>GitHub Actions Links</h3>
+
+              <p>
+                <a href="${BUILD_RUN_URL}">
+                  View Docker Build Run
+                </a>
+              </p>
+
+              <p>
+                <a href="${DEPLOY_RUN_URL}">
+                  View Deployment Workflow Run
+                </a>
+              </p>
+
+              <br>
+
+              <div style="padding:15px;background:${STATUS_COLOR};
+                          color:white;text-align:center;font-weight:bold">
+                DEX BOT Deployment ${FINAL_STATUS}
+              </div>
+
+            </body>
+          </html>
+          EOF
+          )
+
+          # ====================================================
+          # MICROSOFT GRAPH AUTHENTICATION
+          # ====================================================
+
+          echo "========== MICROSOFT GRAPH AUTHENTICATION =========="
+
+          TOKEN_RESPONSE=$(curl -sS -X POST \
+            "https://login.microsoftonline.com/${MS_TENANT_ID}/oauth2/v2.0/token" \
+            -H "Content-Type: application/x-www-form-urlencoded" \
+            --data-urlencode "client_id=${MS_CLIENT_ID}" \
+            --data-urlencode "client_secret=${MS_CLIENT_SECRET}" \
+            --data-urlencode "scope=https://graph.microsoft.com/.default" \
+            --data-urlencode "grant_type=client_credentials")
+
+          ACCESS_TOKEN=$(echo "$TOKEN_RESPONSE" | jq -r '.access_token // empty')
+
+          if [ -z "$ACCESS_TOKEN" ]; then
+            echo "ERROR: Microsoft Graph authentication failed"
+            echo "$TOKEN_RESPONSE" | jq .
+            exit 1
+          fi
+
+          echo "Microsoft Graph authentication successful"
+
+          # ====================================================
+          # PREPARE EMAIL PAYLOAD
+          # ====================================================
+
+          EMAIL_PAYLOAD=$(jq -n \
+            --arg subject "$SUBJECT" \
+            --arg body "$HTML_BODY" \
+            --argjson to "$TO_RECIPIENTS" \
+            --argjson cc "$CC_RECIPIENTS" \
+            '{
+              message: {
+                subject: $subject,
+                body: {
+                  contentType: "HTML",
+                  content: $body
+                },
+                toRecipients: $to,
+                ccRecipients: $cc
+              },
+              saveToSentItems: true
+            }')
+
+          # ====================================================
+          # SEND EMAIL USING MICROSOFT GRAPH
+          # ====================================================
+
+          echo "========== SENDING EMAIL =========="
+
+          HTTP_CODE=$(curl -sS \
+            -o /tmp/dexbot-graph-response.json \
+            -w "%{http_code}" \
+            -X POST \
+            "https://graph.microsoft.com/v1.0/users/${MS_SENDER_EMAIL}/sendMail" \
+            -H "Authorization: Bearer ${ACCESS_TOKEN}" \
+            -H "Content-Type: application/json" \
+            -d "$EMAIL_PAYLOAD")
+
+          echo "Microsoft Graph HTTP Status: $HTTP_CODE"
+
+          if [ "$HTTP_CODE" != "202" ]; then
+            echo "ERROR: Microsoft Graph email sending failed"
+            cat /tmp/dexbot-graph-response.json
+            exit 1
+          fi
+
+          echo "========== EMAIL SENT SUCCESSFULLY =========="
+          echo "Final Status: $FINAL_STATUS"

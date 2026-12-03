@@ -12,7 +12,7 @@ export function AdminBots(): JSX.Element {
         <table className="w-full text-sm">
           <thead>
             <tr className="text-left text-xs text-[var(--text-muted)]">
-              <th className="p-2">Name</th>
+              <th className="p-2">Names</th>
               <th className="p-2">Owner</th>
               <th className="p-2">Strategy</th>
               <th className="p-2">Status</th>

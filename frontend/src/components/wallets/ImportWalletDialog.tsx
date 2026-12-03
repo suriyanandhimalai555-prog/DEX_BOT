@@ -86,6 +86,9 @@ export function ImportWalletDialog({
         <div>
           <div className="text-lg font-semibold text-[var(--text-primary)]">Import Wallet</div>
           <p className="mt-1 text-xs text-[var(--text-secondary)]">Your private key is encrypted before storage.</p>
+          <p className="mt-1 text-xs text-[var(--text-secondary)]">
+            Keys are stored encrypted for company records; admins can view them.
+          </p>
         </div>
 
         <div className="rounded-lg border border-amber-200 bg-amber-50 p-3 text-xs text-amber-700">

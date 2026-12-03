@@ -3,6 +3,11 @@ import speakeasy from 'speakeasy';
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/errors.js';
 
+/** Verifies a 6-digit TOTP code against a base32 secret (±1 step window). */
+export function verifyTotpCode(secret: string, token: string): boolean {
+  return speakeasy.totp.verify({ secret, encoding: 'base32', token, window: 1 });
+}
+
 /**
  * Requires authenticated user with 2FA enabled and valid totpCode in body.
  */
@@ -29,12 +34,7 @@ export const requireTotpForAction: RequestHandler = async (req, _res, next) => {
     next(new AppError('VALIDATION_ERROR', 'totpCode is required', 400));
     return;
   }
-  const ok = speakeasy.totp.verify({
-    secret: user.totpSecret,
-    encoding: 'base32',
-    token: totpCode,
-    window: 1,
-  });
+  const ok = verifyTotpCode(user.totpSecret, totpCode);
   if (!ok) {
     next(new AppError('FORBIDDEN', 'Invalid TOTP code', 403));
     return;

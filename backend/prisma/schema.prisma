@@ -125,6 +125,8 @@ model Wallet {
   dailyResetAt        DateTime     @default(now()) @map("daily_reset_at")
   lastExecutedAt      DateTime?    @map("last_executed_at")
   activeBotCount      Int          @default(0) @map("active_bot_count")
+  /// Soft delete: set instead of removing the row so the encrypted key is retained.
+  deletedAt           DateTime?    @map("deleted_at")
   createdBy           String       @map("created_by") @db.Uuid
   createdAt           DateTime     @default(now()) @map("created_at")
   updatedAt           DateTime     @updatedAt @map("updated_at")
@@ -134,7 +136,10 @@ model Wallet {
   memberships WalletGroupMember[]
   transactions Transaction[]
 
-  @@unique([createdBy, address])
+  // Uniqueness of (createdBy, address) among NON-deleted wallets is enforced by a partial unique
+  // index created in migration 20261202000000_wallet_soft_delete (Prisma cannot express it).
+  @@index([createdBy, address])
+  @@index([createdBy, deletedAt])
   @@index([address])
   @@map("wallets")
 }

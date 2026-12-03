@@ -1,5 +1,6 @@
 import type { Request, Response } from 'express';
 import { ethers } from 'ethers';
+import { Prisma } from '@prisma/client';
 import { prisma } from '../config/prisma.js';
 import { AppError } from '../utils/errors.js';
 import { encryptPrivateKey } from '../utils/crypto.js';
@@ -25,25 +26,36 @@ export async function importWallet(req: Request, res: Response): Promise<void> {
   }
   const userEncryptionKey = await getOrCreateUserEncryptionKey(userId);
   const encryptedPrivateKey = encryptPrivateKey(normalizedKey, userEncryptionKey);
+  // Soft-deleted wallets do not block re-importing the same address.
   const existing = await prisma.wallet.findFirst({
-    where: { address: walletAddr, createdBy: userId },
+    where: { address: walletAddr, createdBy: userId, deletedAt: null },
+    select: { id: true },
   });
   if (existing) {
     throw new AppError('CONFLICT', 'Wallet already imported', 409);
   }
-  const doc = await prisma.wallet.create({
-    data: {
-      label,
-      address: walletAddr,
-      encryptedPrivateKey,
-      chain: 'bsc',
-      status: 'active',
-      nativeBalance: '0',
-      dailySpentNotional: 0,
-      activeBotCount: 0,
-      createdBy: userId,
-    },
-  });
+  let doc;
+  try {
+    doc = await prisma.wallet.create({
+      data: {
+        label,
+        address: walletAddr,
+        encryptedPrivateKey,
+        chain: 'bsc',
+        status: 'active',
+        nativeBalance: '0',
+        dailySpentNotional: 0,
+        activeBotCount: 0,
+        createdBy: userId,
+      },
+    });
+  } catch (err) {
+    // Concurrent duplicate import: the partial unique index (created_by, address WHERE deleted_at IS NULL) wins.
+    if (err instanceof Prisma.PrismaClientKnownRequestError && err.code === 'P2002') {
+      throw new AppError('CONFLICT', 'Wallet already imported', 409);
+    }
+    throw err;
+  }
   logger.info(`Wallet imported id=${doc.id} address=${walletAddr}`);
   res.status(201).json({
     wallet: {
@@ -68,7 +80,7 @@ export async function listWallets(req: Request, res: Response): Promise<void> {
     throw new AppError('UNAUTHORIZED', 'Authentication required', 401);
   }
   const wallets = await prisma.wallet.findMany({
-    where: { createdBy: userId },
+    where: { createdBy: userId, deletedAt: null },
     orderBy: { createdAt: 'desc' },
     omit: { encryptedPrivateKey: true },
   });
@@ -96,8 +108,8 @@ export async function deleteWallet(req: Request, res: Response): Promise<void> {
   }
   const id = requireUuid(req.params.id, 'wallet id');
   const w = await prisma.wallet.findFirst({
-    where: { id, createdBy: userId },
-    omit: { encryptedPrivateKey: true },
+    where: { id, createdBy: userId, deletedAt: null },
+    select: { id: true, walletGroupId: true, activeBotCount: true },
   });
   if (!w) {
     throw new AppError('NOT_FOUND', 'Wallet not found', 404);
@@ -105,14 +117,25 @@ export async function deleteWallet(req: Request, res: Response): Promise<void> {
   if (w.activeBotCount > 0) {
     throw new AppError('CONFLICT', 'Wallet has active bots', 409);
   }
-  const txCount = await prisma.transaction.count({ where: { walletId: id } });
-  if (txCount > 0) {
-    throw new AppError('CONFLICT', 'Wallet has transaction history', 409);
-  }
-  await prisma.$transaction([
-    prisma.walletGroupMember.deleteMany({ where: { walletId: id } }),
-    prisma.wallet.delete({ where: { id } }),
-  ]);
+
+  // Soft delete: keep the row (and encryptedPrivateKey) so the key is never lost and transaction
+  // history stays valid. Remember which group it belonged to (walletGroupId) so admins can still
+  // see it after it leaves the group, then drop the memberships so no bot can pick it up.
+  await prisma.$transaction(async (tx) => {
+    const membership = await tx.walletGroupMember.findFirst({
+      where: { walletId: id, group: { createdBy: userId } },
+      orderBy: { group: { createdAt: 'asc' } },
+      select: { groupId: true },
+    });
+    await tx.walletGroupMember.deleteMany({ where: { walletId: id } });
+    await tx.wallet.update({
+      where: { id },
+      data: {
+        deletedAt: new Date(),
+        walletGroupId: membership?.groupId ?? w.walletGroupId,
+      },
+    });
+  });
   res.status(204).end();
 }
 
@@ -124,7 +147,7 @@ export async function createGroup(req: Request, res: Response): Promise<void> {
   const { name, walletIds } = req.body as { name: string; walletIds: string[] };
   const ids = walletIds.map((id) => requireUuid(id, 'wallet id'));
   const count = await prisma.wallet.count({
-    where: { id: { in: ids }, createdBy: userId },
+    where: { id: { in: ids }, createdBy: userId, deletedAt: null },
   });
   if (count !== ids.length) {
     throw new AppError('FORBIDDEN', 'One or more wallets not found', 403);
@@ -158,7 +181,9 @@ export async function listGroups(req: Request, res: Response): Promise<void> {
   const groups = await prisma.walletGroup.findMany({
     where: { createdBy: userId },
     orderBy: { createdAt: 'desc' },
-    include: { members: { select: { walletId: true } } },
+    include: {
+      members: { where: { wallet: { deletedAt: null } }, select: { walletId: true } },
+    },
   });
   res.json({
     groups: groups.map((g) => ({

@@ -1,4 +1,5 @@
 import type { RequestHandler } from 'express';
+import type { UserRole } from '../models/User.js';
 import { AppError } from '../utils/errors.js';
 import * as authService from '../services/auth.service.js';
 
@@ -40,6 +41,21 @@ export const requireAdmin: RequestHandler = (req, _res, next) => {
   }
   next();
 };
+
+/** Allows only the listed roles (401 if unauthenticated, 403 otherwise). */
+export function requireRole(...roles: UserRole[]): RequestHandler {
+  return (req, _res, next) => {
+    if (!req.user) {
+      next(new AppError('UNAUTHORIZED', 'Authentication required', 401));
+      return;
+    }
+    if (!roles.includes(req.user.role)) {
+      next(new AppError('FORBIDDEN', 'Insufficient role', 403));
+      return;
+    }
+    next();
+  };
+}
 
 /** Traders and admins may access trader routes; observers get 403. */
 export const requireTrader: RequestHandler = (req, _res, next) => {

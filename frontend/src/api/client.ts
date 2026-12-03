@@ -32,8 +32,13 @@ api.interceptors.response.use(
     const config = err.config as InternalAxiosRequestConfig & { _retry?: boolean };
     const urlPath = String(config.url ?? '');
     const isRefresh = urlPath.includes('/auth/refresh');
+    // Admin re-auth 401s mean "wrong password/TOTP" or "re-auth needed", not an expired session:
+    // do not refresh + replay them (a replay would double-count failed attempts).
+    const isReauthFlow =
+      urlPath.includes('/admin/reauth') ||
+      (err.response?.data as { error?: string } | undefined)?.error === 'REAUTH_REQUIRED';
 
-    if (err.response?.status !== 401 || isRefresh || config._retry) {
+    if (err.response?.status !== 401 || isRefresh || isReauthFlow || config._retry) {
       return Promise.reject(err);
     }
 

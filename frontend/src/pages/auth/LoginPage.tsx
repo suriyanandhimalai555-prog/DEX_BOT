@@ -1,5 +1,5 @@
-import { useEffect, useState } from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { useState } from 'react';
+import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useForm } from 'react-hook-form';
 import { z } from 'zod';
 import { zodResolver } from '@hookform/resolvers/zod';
@@ -11,6 +11,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Card } from '../../components/ui/card';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
+import { homePathFor } from '../../lib/roleHome';
 
 const schema = z.object({
   email: z.string().email(),
@@ -37,16 +38,15 @@ export function LoginPage(): JSX.Element {
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
 
-  useEffect(() => {
-    if (isLoading || !isAuthenticated || !user) return;
-    navigate(user.role === 'admin' ? '/admin/dashboard' : '/trader/dashboard', { replace: true });
-  }, [isLoading, isAuthenticated, user, navigate]);
+  if (!isLoading && isAuthenticated && user) {
+    return <Navigate to={homePathFor(user.role)} replace />;
+  }
 
   const onSubmit = async (values: FormValues): Promise<void> => {
     try {
       const u = await login(values.email, values.password, values.totpCode);
       toast.success('Signed in');
-      navigate(u.role === 'admin' ? '/admin/dashboard' : '/trader/dashboard', { replace: true });
+      navigate(homePathFor(u.role), { replace: true });
     } catch {
       toast.error('Invalid credentials');
     }

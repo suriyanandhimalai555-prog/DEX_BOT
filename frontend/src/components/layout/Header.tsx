@@ -1,6 +1,7 @@
 import { useLocation } from 'react-router-dom';
 import { ConnectWalletButton } from './ConnectWalletButton';
 import { ThemeToggle } from '../ui/ThemeToggle';
+import { BROWSER_WALLET_ENABLED } from '../../lib/featureFlags';
 
 const titleByPath: Array<{ match: RegExp; title: string }> = [
   { match: /^\/$/, title: 'Dashboard' },
@@ -28,7 +29,7 @@ export function Header(): JSX.Element {
           BSC Mainnet
         </div>
         <ThemeToggle className="gap-2" />
-        <ConnectWalletButton />
+        {BROWSER_WALLET_ENABLED && <ConnectWalletButton />}
       </div>
     </header>
   );

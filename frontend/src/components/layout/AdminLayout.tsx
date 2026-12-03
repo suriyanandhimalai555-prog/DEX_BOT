@@ -19,7 +19,7 @@ export function AdminLayout(): JSX.Element {
       headerLeft={
         <div className="text-xs text-[var(--text-muted)]">
           {stats
-            ? `${stats.activeTraders} active traders · ${stats.activeBots} bots · ${stats.pendingRequests} pending requests`
+            ? `${stats.totalUsers} users · ${stats.activeBots} active bots · ${stats.pendingRequests} pending`
             : 'Platform overview'}
         </div>
       }

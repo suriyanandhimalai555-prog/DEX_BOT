@@ -50,3 +50,8 @@ export function emitBotStatus(userId: string, botId: string, status: BotStatus):
 export function emitBotError(userId: string, botId: string, message: string): void {
   emitToUser(userId, 'bot:error', { botId, message });
 }
+
+/** Force-close every live socket of a user (e.g. after a role change or deactivation). No-op without io. */
+export function disconnectUserSockets(userId: string): void {
+  io?.in(`user:${userId}`).disconnectSockets(true);
+}

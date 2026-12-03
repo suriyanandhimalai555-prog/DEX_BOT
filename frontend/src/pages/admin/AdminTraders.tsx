@@ -1,64 +1,86 @@
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import * as adminApi from '../../api/adminApi';
+import type { UserRole } from '../../api/types';
 import { PageWrapper } from '../../components/layout/PageWrapper';
-import { Card } from '../../components/ui/card';
-export function AdminTraders(): JSX.Element {
-  const [filter, setFilter] = useState<'all' | 'active' | 'inactive'>('all');
-  const { data } = useQuery({ queryKey: ['admin-users'], queryFn: adminApi.getAdminUsers });
+import { UsersTable } from '../../components/admin/UsersTable';
+import { Input } from '../../components/ui/input';
+import { Pager } from '../../components/ui/Pager';
+import { useDebouncedValue } from '../../hooks/useDebouncedValue';
 
-  const users =
-    data?.users.filter((u) => {
-      if (filter === 'active') return u.isActive;
-      if (filter === 'inactive') return !u.isActive;
-      return true;
-    }) ?? [];
+const PAGE_SIZE = 25;
+const selectCls =
+  'h-9 rounded-md border border-[var(--border)] bg-[var(--bg-surface)] px-2 text-sm text-[var(--text-primary)]';
+
+export function AdminTraders(): JSX.Element {
+  const [searchInput, setSearchInput] = useState('');
+  const [role, setRole] = useState<UserRole | ''>('');
+  const [status, setStatus] = useState<'' | 'active' | 'inactive'>('');
+  const [page, setPage] = useState(1);
+  const search = useDebouncedValue(searchInput.trim(), 300);
+
+  const { data, isLoading, isError, refetch } = useQuery({
+    queryKey: ['admin-users', 'list', search, role, status, page],
+    queryFn: () =>
+      adminApi.getAdminUsers({
+        search,
+        role: role || undefined,
+        status: status || undefined,
+        page,
+        limit: PAGE_SIZE,
+      }),
+    placeholderData: keepPreviousData,
+  });
 
   return (
-    <PageWrapper title="Traders">
-      <div className="mb-4 flex gap-2">
-        {(['all', 'active', 'inactive'] as const).map((f) => (
-          <button
-            key={f}
-            type="button"
-            className={`rounded-lg px-3 py-1 text-sm ${filter === f ? 'bg-[var(--admin-bg)] text-[var(--admin)]' : 'text-[var(--text-muted)]'}`}
-            onClick={() => setFilter(f)}
-          >
-            {f}
-          </button>
-        ))}
+    <PageWrapper title="Users">
+      <div className="flex flex-wrap gap-2">
+        <Input
+          placeholder="Search by name or email"
+          value={searchInput}
+          onChange={(e) => {
+            setSearchInput(e.target.value);
+            setPage(1);
+          }}
+          className="max-w-md"
+        />
+        <select
+          aria-label="Filter by role"
+          className={selectCls}
+          value={role}
+          onChange={(e) => {
+            setRole(e.target.value as UserRole | '');
+            setPage(1);
+          }}
+        >
+          <option value="">All roles</option>
+          <option value="admin">Admin</option>
+          <option value="trader">Trader</option>
+          <option value="observer">Observer</option>
+        </select>
+        <select
+          aria-label="Filter by status"
+          className={selectCls}
+          value={status}
+          onChange={(e) => {
+            setStatus(e.target.value as '' | 'active' | 'inactive');
+            setPage(1);
+          }}
+        >
+          <option value="">All statuses</option>
+          <option value="active">Active</option>
+          <option value="inactive">Inactive</option>
+        </select>
       </div>
-      <Card>
-        <table className="w-full text-sm">
-          <thead>
-            <tr className="text-left text-xs text-[var(--text-muted)]">
-              <th className="p-2">Name</th>
-              <th className="p-2">Email</th>
-              <th className="p-2">Role</th>
-              <th className="p-2">Limit</th>
-              <th className="p-2">Bots</th>
-              <th className="p-2">Pending</th>
-            </tr>
-          </thead>
-          <tbody>
-            {users.map((u) => (
-              <tr key={u.id} className="border-t border-[var(--border)]">
-                <td className="p-2">
-                  <Link to={`/admin/traders/${u.id}`} className="text-[var(--admin)] hover:underline">
-                    {u.displayName}
-                  </Link>
-                </td>
-                <td className="p-2">{u.email}</td>
-                <td className="p-2">{u.role}</td>
-                <td className="p-2">${u.tradeLimitUSD.toFixed(2)}</td>
-                <td className="p-2">{u.activeBotCount}</td>
-                <td className="p-2">{u.pendingRequestCount}</td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </Card>
+
+      <UsersTable
+        users={data?.users ?? []}
+        isLoading={isLoading}
+        isError={isError}
+        onRetry={() => void refetch()}
+      />
+
+      <Pager page={page} limit={PAGE_SIZE} total={data?.total ?? 0} noun="user" onPage={setPage} />
     </PageWrapper>
   );
 }

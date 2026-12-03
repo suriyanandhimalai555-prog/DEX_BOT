@@ -69,7 +69,7 @@ router.get(
       return;
     }
     const doc = await prisma.wallet.findFirst({
-      where: { id: walletId, createdBy: req.userId },
+      where: { id: walletId, createdBy: req.userId, deletedAt: null },
     });
     if (!doc) {
       res.status(404).json({ ok: false, error: 'Wallet not found' });
@@ -127,7 +127,7 @@ router.post(
     }
 
     const doc = await prisma.wallet.findFirst({
-      where: { id: walletId, createdBy: req.userId },
+      where: { id: walletId, createdBy: req.userId, deletedAt: null },
     });
     if (!doc) {
       res.status(404).json({ ok: false, error: 'Wallet not found' });

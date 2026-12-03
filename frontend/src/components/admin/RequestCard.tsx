@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import axios from 'axios';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import toast from 'react-hot-toast';
 import type { LimitRequest } from '../../api/types';
@@ -7,14 +6,7 @@ import * as adminApi from '../../api/adminApi';
 import { Card } from '../ui/card';
 import { Button } from '../ui/button';
 import { Input } from '../ui/input';
-
-function apiErrorMessage(err: unknown, fallback: string): string {
-  if (axios.isAxiosError(err)) {
-    const data = err.response?.data as { message?: string } | undefined;
-    if (data?.message && typeof data.message === 'string') return data.message;
-  }
-  return fallback;
-}
+import { errorMessage } from '../../lib/apiError';
 
 const statusStyles: Record<string, string> = {
   pending: 'text-[var(--warning)]',
@@ -51,7 +43,7 @@ export function RequestCard({
       await invalidateAll();
     },
     onError: (err) => {
-      toast.error(apiErrorMessage(err, 'Failed to approve request'));
+      toast.error(errorMessage(err, 'Failed to approve request'));
     },
   });
 
@@ -63,7 +55,7 @@ export function RequestCard({
       await invalidateAll();
     },
     onError: (err) => {
-      toast.error(apiErrorMessage(err, 'Rejection requires admin note (10+ characters)'));
+      toast.error(errorMessage(err, 'Rejection requires admin note (10+ characters)'));
     },
   });
 

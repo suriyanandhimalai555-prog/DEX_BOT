@@ -1,10 +1,11 @@
 import { Navigate, Outlet } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { homePathFor } from '../../lib/roleHome';
 
 export function ProtectedRoute({
   requiredRole,
 }: {
-  requiredRole?: 'admin' | 'trader';
+  requiredRole?: 'admin' | 'trader' | 'monitor';
 }): JSX.Element {
   const { isAuthenticated, isLoading, user } = useAuth();
 
@@ -24,12 +25,17 @@ export function ProtectedRoute({
     return <Navigate to="/login" replace />;
   }
 
+  // Each gate redirects to the role's own home, which that role always passes -> no loops.
   if (requiredRole === 'admin' && user.role !== 'admin') {
-    return <Navigate to="/trader/dashboard" replace />;
+    return <Navigate to={homePathFor(user.role)} replace />;
   }
 
   if (requiredRole === 'trader' && user.role === 'observer') {
-    return <Navigate to="/login" replace />;
+    return <Navigate to={homePathFor(user.role)} replace />;
+  }
+
+  if (requiredRole === 'monitor' && user.role !== 'admin' && user.role !== 'observer') {
+    return <Navigate to={homePathFor(user.role)} replace />;
   }
 
   return <Outlet />;
@@ -50,9 +56,5 @@ export function RootRedirect(): JSX.Element {
     return <Navigate to="/login" replace />;
   }
 
-  if (user?.role === 'admin') {
-    return <Navigate to="/admin/dashboard" replace />;
-  }
-
-  return <Navigate to="/trader/dashboard" replace />;
+  return <Navigate to={homePathFor(user?.role)} replace />;
 }

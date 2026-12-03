@@ -5,23 +5,27 @@ import { WrongNetworkBanner } from './WrongNetworkBanner';
 import { ConnectWalletButton } from './ConnectWalletButton';
 import { ThemeToggle } from '../ui/ThemeToggle';
 import { Button } from '../ui/button';
+import { BROWSER_WALLET_ENABLED } from '../../lib/featureFlags';
 
 export function PanelShell({
   sidebar,
   headerLeft,
   headerExtras,
   headerBorderClass = 'border-[var(--border)]',
+  showWalletControls = true,
   onLogout,
 }: {
   sidebar: ReactNode;
   headerLeft: ReactNode;
   headerExtras?: ReactNode;
   headerBorderClass?: string;
+  /** false hides the connect-wallet button and the wagmi sync (read-only monitor). */
+  showWalletControls?: boolean;
   onLogout: () => void;
 }): JSX.Element {
   return (
     <div className="flex h-screen bg-[var(--bg-canvas)]">
-      <WalletConnectSync />
+      {showWalletControls && <WalletConnectSync />}
       {sidebar}
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <header
@@ -34,14 +38,14 @@ export function PanelShell({
               BSC Mainnet
             </div>
             <ThemeToggle className="gap-2 text-xs" />
-            <ConnectWalletButton />
+            {showWalletControls && BROWSER_WALLET_ENABLED && <ConnectWalletButton />}
             {headerExtras}
             <Button type="button" variant="outline" className="text-xs" onClick={onLogout}>
               Log out
             </Button>
           </div>
         </header>
-        <WrongNetworkBanner />
+        {showWalletControls && <WrongNetworkBanner />}
         <main
           data-lenis-prevent-wheel
           className="flex-1 overflow-y-auto bg-[var(--bg-canvas)] p-6"

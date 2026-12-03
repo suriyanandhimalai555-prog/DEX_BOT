@@ -6,6 +6,7 @@ interface ImportMetaEnv {
   readonly VITE_DEV_BACKEND_URL?: string;
   readonly VITE_ALCHEMY_BSC_URL?: string;
   readonly VITE_WALLETCONNECT_PROJECT_ID?: string;
+  readonly VITE_BROWSER_WALLET_ENABLED?: string;
 }
 
 interface Window {

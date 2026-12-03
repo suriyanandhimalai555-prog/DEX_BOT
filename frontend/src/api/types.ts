@@ -1,8 +1,10 @@
+export type UserRole = 'admin' | 'trader' | 'observer';
+
 export interface AuthUser {
   id: string;
   email: string;
   displayName: string;
-  role: 'admin' | 'trader' | 'observer';
+  role: UserRole;
   isTotpEnabled: boolean;
   isActive: boolean;
   tradeLimitUSD: number;
@@ -31,25 +33,109 @@ export interface AdminUser {
   id: string;
   email: string;
   displayName: string;
-  role: string;
+  role: UserRole;
   isActive: boolean;
+  isTotpEnabled: boolean;
   tradeLimitUSD: number;
   tradeLimitBNB: number;
-  pendingRequestCount: number;
+  walletCount: number;
+  botCount: number;
   activeBotCount: number;
+  pendingRequestCount: number;
   createdAt: string;
 }
 
+export interface AdminUsersPage {
+  users: AdminUser[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface AdminUserBot {
+  id: string;
+  name: string;
+  strategyType: string;
+  status: string;
+  dex: string;
+  dexVersion: string;
+  lastRunAt?: string;
+  createdAt: string;
+}
+
+export interface AdminUserDetail {
+  user: AuthUser;
+  limitRequests: LimitRequest[];
+  bots: AdminUserBot[];
+  stats: {
+    totalTx: number;
+    confirmedTx: number;
+    walletCount: number;
+    botCount: number;
+    activeBotCount: number;
+  };
+}
+
+export interface SetRoleResult {
+  user: AuthUser;
+  previousRole: UserRole;
+  pausedBotCount: number;
+}
+
 export interface PlatformStats {
+  totalUsers: number;
+  activeUsers: number;
+  usersByRole: Record<UserRole, number>;
+  activeUsersByRole: Record<UserRole, number>;
   totalTraders: number;
   activeTraders: number;
   totalBots: number;
   activeBots: number;
+  botsByStatus: Record<'draft' | 'active' | 'paused' | 'stopped' | 'errored', number>;
+  totalWallets: number;
   pendingRequests: number;
   totalVolumeBNB: string;
   totalVolumeUSD: string;
+  volumeSince: string;
   totalPnlBNB: string;
   bnbPrice?: BnbPriceStatus;
+}
+
+export interface MonitorUserRow {
+  id: string;
+  displayName: string;
+  role: UserRole;
+  isActive: boolean;
+  botCount: number;
+  activeBotCount: number;
+  createdAt: string;
+}
+
+export interface MonitorBotRow {
+  id: string;
+  name: string;
+  strategyType: string;
+  status: string;
+  dex: string;
+  dexVersion: string;
+  owner: { id: string; displayName: string };
+  lastRunAt?: string;
+  consecutiveFailures: number;
+  createdAt: string;
+}
+
+export interface MonitorUsersPage {
+  users: MonitorUserRow[];
+  total: number;
+  page: number;
+  limit: number;
+}
+
+export interface MonitorBotsPage {
+  bots: MonitorBotRow[];
+  total: number;
+  page: number;
+  limit: number;
 }
 
 export interface BnbPriceStatus {

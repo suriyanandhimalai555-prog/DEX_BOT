@@ -164,6 +164,7 @@ async function processExecutionJob(job: Job<{ botId: string; triggeredAt: number
       id: { in: memberIds },
       createdBy: bot.createdBy,
       status: 'active',
+      deletedAt: null,
     },
   });
   let wallets = walletRows.map((w) => mapWallet(w, true));

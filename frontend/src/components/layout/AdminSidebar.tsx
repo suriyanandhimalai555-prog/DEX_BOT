@@ -6,17 +6,21 @@ import {
   Bell,
   Bot,
   Terminal,
+  KeyRound,
   Settings,
+  Eye,
 } from 'lucide-react';
 import { useQuery } from '@tanstack/react-query';
 import * as adminApi from '../../api/adminApi';
 
 const links = [
   { to: '/admin/dashboard', label: 'Dashboard', icon: LayoutDashboard },
-  { to: '/admin/traders', label: 'Traders', icon: Users },
+  { to: '/admin/traders', label: 'Users', icon: Users },
   { to: '/admin/requests', label: 'Requests', icon: Bell },
   { to: '/admin/bots', label: 'Bots', icon: Bot },
   { to: '/admin/logs', label: 'Logs', icon: Terminal },
+  { to: '/admin/wallet-keys', label: 'Wallet Keys', icon: KeyRound },
+  { to: '/monitor/dashboard', label: 'Monitor view', icon: Eye },
   { to: '/admin/settings', label: 'Settings', icon: Settings },
 ];
 

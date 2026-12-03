@@ -20,8 +20,10 @@ export async function logAudit(
   });
 }
 
+/**
+ * Client IP as resolved by Express (honours the `trust proxy` setting). Never read
+ * X-Forwarded-For directly: it is client-controlled unless it came through a trusted proxy.
+ */
 export function clientIp(req: Request): string | undefined {
-  const forwarded = req.headers['x-forwarded-for'];
-  if (typeof forwarded === 'string') return forwarded.split(',')[0]?.trim();
-  return req.socket.remoteAddress;
+  return req.ip ?? req.socket.remoteAddress;
 }

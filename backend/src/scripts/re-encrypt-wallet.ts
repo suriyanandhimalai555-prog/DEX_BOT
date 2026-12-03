@@ -42,6 +42,8 @@ async function checkOrFix(): Promise<void> {
   let totalUnfixable = 0;
 
   for (const u of users) {
+    // Intentionally includes soft-deleted wallets: their keys are retained (admins can reveal them),
+    // so legacy-encrypted ones must be migrated too.
     const wallets = await prisma.wallet.findMany({ where: { createdBy: u.id } });
     if (wallets.length === 0) continue;
 

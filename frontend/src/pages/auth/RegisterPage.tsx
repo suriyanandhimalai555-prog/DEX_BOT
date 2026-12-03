@@ -12,6 +12,7 @@ import { Button } from '../../components/ui/button';
 import { Input } from '../../components/ui/input';
 import { Card } from '../../components/ui/card';
 import { ThemeToggle } from '../../components/ui/ThemeToggle';
+import { homePathFor } from '../../lib/roleHome';
 
 const schema = z
   .object({
@@ -83,7 +84,7 @@ export function RegisterPage(): JSX.Element {
     try {
       const user = await registerUser(values.email, values.password, values.displayName);
       toast.success('Account created');
-      navigate(user.role === 'admin' ? '/admin/dashboard' : '/trader/dashboard', { replace: true });
+      navigate(homePathFor(user.role), { replace: true });
     } catch (err) {
       const { message, field } = apiErrorDetails(err, 'Registration failed');
       if (field) {

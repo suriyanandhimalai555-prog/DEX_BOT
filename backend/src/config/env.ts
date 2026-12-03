@@ -23,6 +23,17 @@ const envSchema = z.object({
   /** Uniswap V2 router on BSC. Falls back to the official deployment if not set. */
   UNISWAP_V2_ROUTER: z.string().regex(/^0x[a-fA-F0-9]{40}$/).optional(),
   FRONTEND_ORIGIN: z.string().url().default('http://localhost:5173'),
+  /**
+   * Number of reverse-proxy hops in front of the API (nginx/ALB/Railway = 1). Controls Express
+   * `trust proxy`, i.e. how req.ip is derived from X-Forwarded-For (rate limits and audit logs).
+   * Set 0 when the API is exposed directly so clients cannot spoof their IP.
+   */
+  TRUST_PROXY_HOPS: z.coerce.number().int().min(0).default(1),
+  /** Mounts /api/debug (admin-only, never in production). Off by default. */
+  ENABLE_DEBUG_ROUTES: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   BSC_CHAIN_ID: z.coerce.number().default(56),
   DEFAULT_TRADE_LIMIT_USD: z.coerce.number().positive().default(1),
   MAX_TRADE_LIMIT_USD: z.coerce.number().positive().default(10000),
